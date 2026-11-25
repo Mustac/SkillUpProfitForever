@@ -3890,14 +3890,13 @@ function UI:SetWindowMode(m)
 		CSU:Print("Profession window: Blizzard.")
 		local pfr = _G.ProfessionsFrame
 		if pfr and pfr._csuNeedsReopen and IsBlizzardOpen() and C_TradeSkillUI and C_TradeSkillUI.CloseTradeSkill then
-			-- close and open again at normal size, so Blizzard draws its window properly
+			-- close and open again at normal size, so Blizzard draws its window properly.
+			-- Both inside this click: the game only lets addons open a profession from a click.
 			pfr._csuNeedsReopen = nil
-			local name = CSU.Calc.activeProfession
+			local okI, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+			local id = okI and info and info.professionID
 			pcall(C_TradeSkillUI.CloseTradeSkill)
-			if pfr:IsShown() and HideUIPanel then pcall(HideUIPanel, pfr) end
-			C_Timer.After(0.2, function()
-				if name then UI:OpenProfession(name) end
-			end)
+			if id and C_TradeSkillUI.OpenTradeSkill then pcall(C_TradeSkillUI.OpenTradeSkill, id) end
 		elseif not IsBlizzardOpen() then
 			local name = CSU.Calc.activeProfession
 			if not name then
@@ -5156,15 +5155,8 @@ function UI:Init()
 		EnsureProfessionButton()
 		local pfs = _G.ProfessionsFrame
 		if pfs and pfs._csuQuiet and not IsQuiet() and not UI.UseOwnWindow() then
-			-- you opened a profession yourself while one was open out of sight: show it properly
-			local okI, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
-			local id = okI and info and info.professionID
-			if C_TradeSkillUI.CloseTradeSkill then pcall(C_TradeSkillUI.CloseTradeSkill) end
-			if pfs:IsShown() and HideUIPanel then pcall(HideUIPanel, pfs) end
-			if id and C_Timer then
-				C_Timer.After(0.2, function() pcall(C_TradeSkillUI.OpenTradeSkill, id) end)
-			end
-			return
+			-- you opened a profession yourself while one was open out of sight: show it
+			pfs._csuQuiet = nil
 		end
 		UI:ApplyBlizzardWindowMode()
 		local pfq = _G.ProfessionsFrame
