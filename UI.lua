@@ -554,6 +554,8 @@ function UI.CheckCraft(recipeID, count)
 end
 
 local function CraftRecipeFromWindow(recipeID, count)
+	-- crafting from the addon: open the profession out of sight (no Blizzard window popping up)
+	UI:BeginQuiet(5)
 	if not recipeID then return false end
 	count = math.max(1, math.floor(tonumber(count) or 1))
 	local T = C_TradeSkillUI
@@ -1539,6 +1541,7 @@ function UI:CreateMainFrame()
 			return
 		end
 		if self.enchantEntry then
+			UI:BeginQuiet(5)
 			CSU.Enchant:Cast(self.enchantEntry, OpenRecipeInProfessionFrame)
 			return
 		end
@@ -4633,6 +4636,7 @@ function UI:CraftQueueNext()
 		if can > 0 then
 			local n = math.min(can, it.count)
 			if CSU.Enchant and CSU.Enchant:SlotFor(it) then
+				UI:BeginQuiet(5)
 				CSU.Enchant:Cast(it, OpenRecipeInProfessionFrame)
 				return
 			end
