@@ -8,6 +8,10 @@ CSU.Notify = N
 
 -- What changed, newest first. Short lines a player understands.
 N.CHANGES = {
+	["1.6.3"] = {
+		"Fixed: switching to Blizzard's profession window was blocked by the game (\"Interface action failed because of an AddOn\") and left it closed.",
+		"Craft, Craft all and Enchant in the addon window no longer pop up Blizzard's window, even if you last used Blizzard's window.",
+	},
 	["1.6.2"] = {
 		"Craft all: the recipe card's gold button crafts everything your bags have mats for (Craft x1 sits on its left). The Craft Queue button is Craft all too.",
 		"Crafting from the queue or the Simple view no longer pops up Blizzard's window or the big addon window.",

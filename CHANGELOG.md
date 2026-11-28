@@ -1,5 +1,10 @@
 # SkillUp & Profit Forever
 
+## 1.6.3
+
+- Fixed: switching to Blizzard's profession window was blocked by the game ("Interface action failed because of an AddOn") and left it closed. The profession is no longer reopened on a timer.
+- Craft, Craft all and Enchant in the addon window open the profession out of sight, so Blizzard's window doesn't pop up, even if you last switched to it.
+
 ## 1.6.2
 
 - **Craft all**: the recipe card's gold button crafts everything your bags have mats for, with Craft x1 on its left. The Craft Queue button is now Craft all (N).
