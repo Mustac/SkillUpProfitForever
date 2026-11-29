@@ -3814,7 +3814,33 @@ local function LoadBlizzardProfessions()
 end
 
 local blizzHooked = false
-local blizzScale
+
+-- Out of sight = invisible and moved off the screen, at its normal size. (Shrinking it, as
+-- before 1.6.4, made Blizzard lay it out wrong: no Create button when it came back.)
+local function Conceal(pf)
+	if not pf._csuHidden then
+		local pts = {}
+		for i = 1, (pf.GetNumPoints and pf:GetNumPoints() or 0) do pts[i] = { pf:GetPoint(i) } end
+		pf._csuPoints = pts
+		pf._csuClamped = pf.IsClampedToScreen and pf:IsClampedToScreen() or nil
+	end
+	pf._csuHidden = true
+	pcall(pf.SetAlpha, pf, 0)
+	if pf.SetClampedToScreen then pcall(pf.SetClampedToScreen, pf, false) end
+	pcall(pf.ClearAllPoints, pf)
+	pcall(pf.SetPoint, pf, "TOPRIGHT", UIParent, "TOPLEFT", -3000, 0)
+end
+local function Reveal(pf)
+	if not pf._csuHidden then return end
+	pf._csuHidden = nil
+	pcall(pf.ClearAllPoints, pf)
+	for _, p in ipairs(pf._csuPoints or {}) do pcall(pf.SetPoint, pf, unpack(p)) end
+	pf._csuPoints = nil
+	if pf.SetClampedToScreen and pf._csuClamped ~= nil then pcall(pf.SetClampedToScreen, pf, pf._csuClamped) end
+	pcall(pf.SetAlpha, pf, 1)
+	if pf.GetScale and (tonumber(pf:GetScale()) or 1) < 0.1 then pcall(pf.SetScale, pf, 1) end -- left tiny by an older version
+	if UpdateUIPanelPositions then pcall(UpdateUIPanelPositions, pf) end
+end
 
 -- Crafting from the queue / Simple view opens the profession out of sight: no Blizzard
 -- window and no big addon window popping up. Stays hidden until that profession closes.
@@ -3828,8 +3854,8 @@ function UI:BeginQuiet(seconds)
 	self.quietUntil = Now() + (seconds or 5)
 end
 
--- Closing Blizzard's window closes the profession, so in CheapSkillUp mode it stays open
--- but is made invisible (alpha 0) and tiny (so it can't catch clicks). Switching back restores it.
+-- Closing Blizzard's window closes the profession, so in SkillUp & Profit mode it stays open
+-- but out of sight (invisible and off the screen). Switching back puts it where it was.
 function UI:ApplyBlizzardWindowMode()
 	local pf = _G.ProfessionsFrame
 	if not pf then return end
@@ -3848,31 +3874,27 @@ function UI:ApplyBlizzardWindowMode()
 			-- opened quietly for a craft: back to normal size while it's closed
 			if pf._csuQuiet then
 				pf._csuQuiet = nil
-				if not UseOwnWindow() and pf._csuHidden then
-					pcall(pf.SetScale, pf, blizzScale or 1)
-					pcall(pf.SetAlpha, pf, 1)
-					pf._csuHidden = nil
-				end
+				if not UseOwnWindow() then Reveal(pf) end
 			end
 			UI:QueueRefresh()
 		end)
+		-- Blizzard places its panels again whenever one opens: keep ours off the screen
+		if hooksecurefunc and UpdateUIPanelPositions then
+			hooksecurefunc("UpdateUIPanelPositions", function()
+				if pf._csuHidden and pf:IsShown() then
+					pcall(pf.ClearAllPoints, pf)
+					pcall(pf.SetPoint, pf, "TOPRIGHT", UIParent, "TOPLEFT", -3000, 0)
+				end
+			end)
+		end
 	end
 	if IsQuiet() and not pf._csuQuiet then
 		pf._csuQuiet = true
 	end
 	if UseOwnWindow() or pf._csuQuiet then
-		local sc = pf:GetScale()
-		if sc and sc > 0.01 then blizzScale = sc end
-		pcall(pf.SetAlpha, pf, 0)
-		pcall(pf.SetScale, pf, 0.001)
-		pf._csuHidden = true
+		Conceal(pf)
 	elseif pf._csuHidden then
-		pcall(pf.SetScale, pf, blizzScale or 1)
-		pcall(pf.SetAlpha, pf, 1)
-		pf._csuHidden = nil
-		-- it was laid out while tiny: Blizzard has to open it again to draw it right
-		pf._csuNeedsReopen = pf:IsShown() and true or nil
-		if UpdateUIPanelPositions then pcall(UpdateUIPanelPositions, pf) end
+		Reveal(pf)
 	end
 	if UI.SyncSwapButtons then UI:SyncSwapButtons() end
 end
@@ -3891,16 +3913,7 @@ function UI:SetWindowMode(m)
 		end
 	else
 		CSU:Print("Profession window: Blizzard.")
-		local pfr = _G.ProfessionsFrame
-		if pfr and pfr._csuNeedsReopen and IsBlizzardOpen() and C_TradeSkillUI and C_TradeSkillUI.CloseTradeSkill then
-			-- close and open again at normal size, so Blizzard draws its window properly.
-			-- Both inside this click: the game only lets addons open a profession from a click.
-			pfr._csuNeedsReopen = nil
-			local okI, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
-			local id = okI and info and info.professionID
-			pcall(C_TradeSkillUI.CloseTradeSkill)
-			if id and C_TradeSkillUI.OpenTradeSkill then pcall(C_TradeSkillUI.OpenTradeSkill, id) end
-		elseif not IsBlizzardOpen() then
+		if not IsBlizzardOpen() then
 			local name = CSU.Calc.activeProfession
 			if not name then
 				local list = CSU.Calc:GetSidebarProfessions()
