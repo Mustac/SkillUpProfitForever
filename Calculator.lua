@@ -607,6 +607,28 @@ function Calc:GetTrainingAdvice(profName, skill, maxSkill)
 	return a
 end
 
+-- Item colour of what a recipe makes: 4 purple, 3 blue, 2 green, 1 white, 0 grey (nil if unknown)
+function Calc:GetQuality(itemID)
+	if not itemID then return nil end
+	local _, _, q = CSU:GetItemInfoSafe(itemID)
+	if q == nil and C_Item and C_Item.GetItemQualityByID then
+		local ok, v = pcall(C_Item.GetItemQualityByID, itemID)
+		if ok then q = v end
+	end
+	return tonumber(q)
+end
+
+-- Item colour filter (settings.qualityHide): white also hides grey
+function Calc:QualityShown(itemID)
+	local hide = CSU.settings and CSU.settings.qualityHide
+	if not (hide and next(hide)) or not itemID then return true end
+	local q = self:GetQuality(itemID)
+	if q == nil then return true end
+	if q <= 1 then return not hide[1] end
+	if q >= 4 then return not hide[4] end
+	return not hide[q]
+end
+
 local function IsDifficultySelected(diffKey)
 	local s = CSU.settings
 	if diffKey == "optimal" then return s.showOptimal end
@@ -905,6 +927,7 @@ function Calc:GetRankedRecipes(profName, modeOverride)
 		else
 			include = IsDifficultySelected(rec.difficulty) and not rec.noSkillUp
 		end
+		if include and rec.outputItemID and not self:QualityShown(rec.outputItemID) then include = false end
 		-- Hide crafted gear below the chosen required level (items with no level are kept)
 		local minLvl = tonumber(CSU.settings and CSU.settings.minLevel) or 0
 		if include and minLvl > 0 and rec.outputItemID then

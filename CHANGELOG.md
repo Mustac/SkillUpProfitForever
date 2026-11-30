@@ -1,5 +1,11 @@
 # SkillUp & Profit Forever
 
+## 1.6.4
+
+- **Item colour filter**: purple / blue / green / white squares next to the Mode button show or hide recipes by the colour of the item they make (white also hides grey). Enchants always show.
+- **Best Profit grouped by item colour**: Epic (purple), Rare (blue), Uncommon (green), Common (white), most expensive first in each group. The Group button switches between item colour, type and off.
+- Fixed: Blizzard's profession window came back without its Create button. It is now hidden off-screen at its normal size instead of being shrunk.
+
 ## 1.6.3
 
 - Fixed: switching to Blizzard's profession window was blocked by the game ("Interface action failed because of an AddOn") and left it closed. The profession is no longer reopened on a timer.

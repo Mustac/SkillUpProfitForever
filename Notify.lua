@@ -8,6 +8,11 @@ CSU.Notify = N
 
 -- What changed, newest first. Short lines a player understands.
 N.CHANGES = {
+	["1.6.4"] = {
+		"Item colour filter: the purple, blue, green and white squares next to Mode show or hide recipes by the colour of the item they make (white also hides grey).",
+		"Best Profit is grouped by item colour: Epic, Rare, Uncommon, Common, most expensive first in each. The Group button switches to Type or Off.",
+		"Fixed: Blizzard's profession window came back without its Create button after the addon hid it.",
+	},
 	["1.6.3"] = {
 		"Fixed: switching to Blizzard's profession window was blocked by the game (\"Interface action failed because of an AddOn\") and left it closed.",
 		"Craft, Craft all and Enchant in the addon window no longer pop up Blizzard's window, even if you last used Blizzard's window.",

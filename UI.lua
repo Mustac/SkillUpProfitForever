@@ -1263,9 +1263,68 @@ function UI:CreateMainFrame()
 	end
 	f.modeBtn = modeBtn
 
+	-- Item colour filter: purple / blue / green / white (white also hides grey)
+	f.qualPills = {}
+	local QUALS = {
+		{ 1, "White", "ffffff", "white (common) items, and grey ones" },
+		{ 2, "Green", "1eff00", "green (uncommon) items" },
+		{ 3, "Blue", "0070dd", "blue (rare) items" },
+		{ 4, "Purple", "a335ee", "purple (epic) items" },
+	}
+	local prevQ = modeBtn
+	for _, qd in ipairs(QUALS) do
+		local q, label, hex, what = qd[1], qd[2], qd[3], qd[4]
+		local b = MakeFrame("Button", nil, content)
+		b:SetSize(22, 22)
+		b:SetPoint("RIGHT", prevQ, "LEFT", prevQ == modeBtn and -10 or -4, 0)
+		b:SetBackdrop(FLAT_BACKDROP)
+		b.sw = b:CreateTexture(nil, "ARTWORK")
+		b.sw:SetPoint("TOPLEFT", 5, -5)
+		b.sw:SetPoint("BOTTOMRIGHT", -5, 5)
+		local r, g, bl = HexToRGB(hex)
+		b.sw:SetColorTexture(r, g, bl, 1)
+		b.q, b.hex = q, hex
+		function b:UpdateVisual()
+			local off = CSU.settings.qualityHide and CSU.settings.qualityHide[self.q]
+			local cr, cg, cb = HexToRGB(self.hex)
+			if off then
+				self:SetBackdropColor(unpack(PAL.btnDisabled))
+				self:SetBackdropBorderColor(unpack(PAL.border))
+				self.sw:SetAlpha(0.18)
+			else
+				self:SetBackdropColor(cr * 0.18, cg * 0.18, cb * 0.18, 1)
+				self:SetBackdropBorderColor(cr, cg, cb, 0.95)
+				self.sw:SetAlpha(1)
+			end
+		end
+		b:SetScript("OnClick", function(self)
+			CSU.settings.qualityHide = CSU.settings.qualityHide or {}
+			CSU.settings.qualityHide[self.q] = not CSU.settings.qualityHide[self.q] or nil
+			self:UpdateVisual()
+			CSU:Fire("FILTER_CHANGED")
+		end)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+			GameTooltip:AddLine(label .. " items", HexToRGB(hex))
+			local off = CSU.settings.qualityHide and CSU.settings.qualityHide[self.q]
+			GameTooltip:AddLine((off and "Hidden: click to show " or "Shown: click to hide ") .. what .. ".", 1, 1, 1, true)
+			GameTooltip:AddLine("Filters by the colour of the item a recipe makes. Enchants always show.", 0.6, 0.6, 0.6, true)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", GameTooltip_Hide)
+		b:UpdateVisual()
+		f.qualPills[q] = b
+		prevQ = b
+	end
+	local qLabel = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	qLabel:SetPoint("RIGHT", prevQ, "LEFT", -6, 0)
+	qLabel:SetTextColor(0.65, 0.70, 0.78)
+	qLabel:SetText("Items:")
+	f.qualLabel = qLabel
+
 	local modeHint = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	modeHint:SetPoint("LEFT", content, "TOPLEFT", 14, -22)
-	modeHint:SetPoint("RIGHT", modeBtn, "LEFT", -8, 0)
+	modeHint:SetPoint("RIGHT", qLabel, "LEFT", -8, 0)
 	modeHint:SetJustifyH("LEFT")
 	modeHint:SetTextColor(0.65, 0.70, 0.78)
 	modeHint:SetText("All known recipes, most gold per craft first")
@@ -1275,13 +1334,25 @@ function UI:CreateMainFrame()
 	local groupBtn = MakeFlatButton(content, 150, 24, "Group by type: ON", "default")
 	groupBtn:SetPoint("TOPLEFT", 12, -40)
 	groupBtn:SetScript("OnClick", function()
-		CSU.settings.groupByType = not (CSU.settings.groupByType ~= false)
+		if CSU.Calc:GetMode() == "profit" then
+			-- Best Profit: item colour -> type -> off
+			local g = CSU.settings.profitGroup or "quality"
+			CSU.settings.profitGroup = (g == "quality" and "type") or (g == "type" and "off") or "quality"
+		else
+			CSU.settings.groupByType = not (CSU.settings.groupByType ~= false)
+		end
 		CSU:Fire("FILTER_CHANGED")
 	end)
 	groupBtn._onEnter = function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:AddLine("Group by type", 1, 0.82, 0)
-		GameTooltip:AddLine("Groups the list into Chest, Legs, Potion, Elixir... Click a group to fold it.", 1, 1, 1, true)
+		if CSU.Calc:GetMode() == "profit" then
+			GameTooltip:AddLine("Group (click to switch)", 1, 0.82, 0)
+			GameTooltip:AddLine("By item colour: Epic (purple), Rare (blue), Uncommon (green), Common (white), most expensive first in each.", 1, 1, 1, true)
+			GameTooltip:AddLine("By type: Chest, Legs, Potion... ranked by profit. Off: one list by profit.", 1, 1, 1, true)
+		else
+			GameTooltip:AddLine("Group by type", 1, 0.82, 0)
+			GameTooltip:AddLine("Groups the list into Chest, Legs, Potion, Elixir... Click a group to fold it.", 1, 1, 1, true)
+		end
 		GameTooltip:Show()
 	end
 	f.groupBtn = groupBtn
@@ -2685,8 +2756,59 @@ end
 
 -- Recipes with group header rows (Chest, Legs, Potion...) when grouping is on.
 -- Normal mode: groups A to Z. Ranked modes: the group with the best recipe first, ranking kept inside.
+local QUALITY_GROUPS = {
+	{ min = 4, name = "Epic (purple)", hex = "a335ee" },
+	{ min = 3, name = "Rare (blue)", hex = "0070dd" },
+	{ min = 2, name = "Uncommon (green)", hex = "1eff00" },
+	{ min = 1, name = "Common (white)", hex = "ffffff" },
+	{ min = 0, name = "Poor (grey)", hex = "9d9d9d" },
+}
+UI.QUALITY_HEX = {}
+for _, g in ipairs(QUALITY_GROUPS) do UI.QUALITY_HEX[g.name] = g.hex end
+
+-- Best Profit by item colour: Epic, Rare, Uncommon, Common, Poor, then enchants & other;
+-- the most expensive item first in each group
+local function BuildQualityList(list)
+	local buckets, other = {}, {}
+	for i = 1, #QUALITY_GROUPS do buckets[i] = {} end
+	for _, e in ipairs(list) do
+		local q = e.outputItemID and CSU.Calc:GetQuality(e.outputItemID)
+		local placed = false
+		if q then
+			for i, g in ipairs(QUALITY_GROUPS) do
+				if q >= g.min then table.insert(buckets[i], e) placed = true break end
+			end
+		end
+		if not placed then table.insert(other, e) end
+	end
+	local function price(e) return tonumber(e.sellTotal) or 0 end
+	local collapsed = CSU.settings.collapsed or {}
+	local out = {}
+	local function add(name, items)
+		if #items == 0 then return end
+		if not UI.sortCol then table.sort(items, function(a, b)
+			local pa, pb = price(a), price(b)
+			if pa ~= pb then return pa > pb end
+			return (a.name or "") < (b.name or "")
+		end) end -- a clicked column header keeps its own order
+		table.insert(out, { isHeader = true, group = name, count = #items, collapsed = collapsed[name] })
+		if not collapsed[name] then
+			for _, e in ipairs(items) do table.insert(out, e) end
+		end
+	end
+	for i, g in ipairs(QUALITY_GROUPS) do add(g.name, buckets[i]) end
+	add("Enchants & other", other)
+	return out
+end
+
 local function BuildDisplayList(list, mode)
-	if CSU.settings.groupByType == false then return list end
+	if mode == "profit" then
+		local g = CSU.settings.profitGroup or "quality"
+		if g == "quality" then return BuildQualityList(list) end
+		if g == "off" then return list end
+	elseif CSU.settings.groupByType == false then
+		return list
+	end
 	local groups, order = {}, {}
 	for _, e in ipairs(list) do
 		local cat = CSU.Calc:GetCategory(e.outputItemID, e.name)
@@ -2898,7 +3020,7 @@ function UI:RenderRows()
 			row.nameFS:ClearAllPoints()
 			row.nameFS:SetPoint("LEFT", 6, 0)
 			row.nameFS:SetPoint("RIGHT", row.diffFS, "LEFT", -8, 0)
-			row.nameFS:SetText(CSU:Color(CSU.COLORS.title, (item.collapsed and "[+]  " or "[-]  ") .. item.group) .. CSU:Color(CSU.COLORS.muted, "  (" .. item.count .. ")"))
+			row.nameFS:SetText(CSU:Color(UI.QUALITY_HEX[item.group] or CSU.COLORS.title, (item.collapsed and "[+]  " or "[-]  ") .. item.group) .. CSU:Color(CSU.COLORS.muted, "  (" .. item.count .. ")"))
 			row.diffFS:SetText("")
 			row.costFS:SetText("")
 			row.buyFS:SetText("")
@@ -3681,9 +3803,16 @@ function UI:Refresh()
 	if f.bagTitle then
 		f.bagTitle:SetText(CSU:Color("8a93a6", CSU.settings.includeBank and "BAG + BANK ITEMS" or "BAG ITEMS"))
 	end
-	local grouped = CSU.settings.groupByType ~= false
-	f.groupBtn:SetLabel(grouped and "Group by type: ON" or "Group by type: OFF")
-	f.groupBtn:SetStyle(grouped and "buy" or "default")
+	if mode == "profit" then
+		local g = CSU.settings.profitGroup or "quality"
+		f.groupBtn:SetLabel(g == "quality" and "Group: Item colour" or (g == "type" and "Group: Type" or "Group: OFF"))
+		f.groupBtn:SetStyle(g ~= "off" and "buy" or "default")
+	else
+		local grouped = CSU.settings.groupByType ~= false
+		f.groupBtn:SetLabel(grouped and "Group by type: ON" or "Group by type: OFF")
+		f.groupBtn:SetStyle(grouped and "buy" or "default")
+	end
+	for _, b in pairs(f.qualPills or {}) do b:UpdateVisual() end
 	local ml = tonumber(CSU.settings.minLevel) or 0
 	f.lvlText:SetText(ml > 0 and tostring(ml) or CSU:Color(CSU.COLORS.muted, "off"))
 
