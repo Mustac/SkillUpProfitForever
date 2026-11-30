@@ -733,6 +733,15 @@ function Calc:EvaluateRecipe(rec, currentSkill)
 	local allowVendor = CSU.settings and CSU.settings.bagVendor ~= false
 	local bagCrafts = math.huge
 	local bagBlocked = false
+	-- how many you can craft right now from what's in your bags (any accepted item per slot)
+	local carried = self:GetCarriedCounts()
+	local canMake = (#(rec.slots or {}) > 0) and math.huge or 0
+	for _, slot in ipairs(rec.slots or {}) do
+		local have = 0
+		for _, itemID in ipairs(slot.items or {}) do have = have + (carried[itemID] or 0) end
+		canMake = math.min(canMake, math.floor(have / math.max(1, slot.qty or 1)))
+	end
+	if canMake == math.huge then canMake = 0 end
 
 	for _, slot in ipairs(rec.slots or {}) do
 		local qty = slot.qty or 1
@@ -886,6 +895,7 @@ function Calc:EvaluateRecipe(rec, currentSkill)
 		netCost = complete and (costBasis - sellTotal) or nil,
 		netCostPerSkillUp = complete and ((costBasis - sellTotal) / points) or nil,
 		bagCrafts = bagMode and (bagCrafts == math.huge and 0 or bagCrafts) or nil,
+		canMake = canMake,
 		bagOK = bagMode and (not bagBlocked) and bagCrafts ~= math.huge and bagCrafts >= 1 or nil,
 	}
 end

@@ -3047,6 +3047,9 @@ function UI:RenderRows()
 				-- no TYPE column: the name shows the difficulty colour
 				title = CSU:Color(hex, entry.name) .. title:sub(#entry.name + 1)
 			end
+			-- how many you can make right now from your bags, like Blizzard's "[11]"
+			local cm = tonumber(entry.canMake) or 0
+			if cm > 0 then title = title .. CSU:Color(CSU.COLORS.good, " [" .. cm .. "]") end
 			row.nameFS:SetText(title)
 
 			local mode = CSU.Calc:GetMode()
@@ -3080,9 +3083,6 @@ function UI:RenderRows()
 				else
 					row.matsFS:SetText(CSU:Color(CSU.COLORS.muted, string.format("%d mat%s", matCount, matCount == 1 and "" or "s")))
 				end
-			end
-			if entry.bagCrafts and (mode == "earnback" or mode == "profit") then
-				row.nameFS:SetText(title .. CSU:Color(CSU.COLORS.good, " x" .. entry.bagCrafts))
 			end
 			local isSel = (entry.recipeID == selID)
 			row.sel:SetShown(isSel)
