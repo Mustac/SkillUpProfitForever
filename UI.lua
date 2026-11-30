@@ -1905,6 +1905,10 @@ function UI:CreateMainFrame()
 	f.hdrCol3   = MakeSortHeader("col3", "MATS", "RIGHT", -4, 90, "RIGHT")
 	f.hdrCol2   = MakeSortHeader("col2", "TO BUY", "RIGHT", -100, 96, "RIGHT")
 	f.hdrCost   = MakeSortHeader("cost", "CRAFT COST", "RIGHT", -202, 96, "RIGHT")
+	-- MAKE: how many you can craft right now from your bags (right next to the recipe name)
+	f.hdrMake   = MakeSortHeader("make", "MAKE", "RIGHT", -364, 40, "RIGHT")
+	f.hdrMake:ClearAllPoints()
+	f.hdrMake:SetPoint("RIGHT", f.hdrType, "LEFT", -8, 0)
 
 	local divider = tableHeader:CreateTexture(nil, "ARTWORK")
 	divider:SetColorTexture(0.22, 0.245, 0.30, 0.85)
@@ -2012,9 +2016,15 @@ function UI:CreateMainFrame()
 		diffFS:SetJustifyH("LEFT")
 		row.diffFS = diffFS
 
+		local makeFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		makeFS:SetPoint("RIGHT", diffFS, "LEFT", -8, 0)
+		makeFS:SetWidth(40)
+		makeFS:SetJustifyH("RIGHT")
+		row.makeFS = makeFS
+
 		local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		nameFS:SetPoint("LEFT", 28, 0)
-		nameFS:SetPoint("RIGHT", diffFS, "LEFT", -8, 0)
+		nameFS:SetPoint("RIGHT", makeFS, "LEFT", -6, 0)
 		nameFS:SetJustifyH("LEFT")
 		if nameFS.SetWordWrap then nameFS:SetWordWrap(false) end
 		row.nameFS = nameFS
@@ -2136,6 +2146,24 @@ local function LayoutListColumns(f, rows, compact)
 		h[1]:SetWidth(math.max(h[2][2], 1))
 	end
 	f.hdrType:SetShown(not compact)
+	if f.hdrMake then
+		f.hdrMake:ClearAllPoints()
+		if compact then
+			f.hdrMake:SetPoint("RIGHT", f.hdrCost, "LEFT", -6, 0)
+		else
+			f.hdrMake:SetPoint("RIGHT", f.hdrType, "LEFT", -8, 0)
+		end
+	end
+	for _, row in ipairs(rows) do
+		if row.makeFS then
+			row.makeFS:ClearAllPoints()
+			if compact then
+				row.makeFS:SetPoint("RIGHT", row.costFS, "LEFT", -6, 0)
+			else
+				row.makeFS:SetPoint("RIGHT", row.diffFS, "LEFT", -8, 0)
+			end
+		end
+	end
 end
 
 function UI:ApplyLayout(bannerShown)
@@ -3020,6 +3048,7 @@ function UI:RenderRows()
 			row.nameFS:ClearAllPoints()
 			row.nameFS:SetPoint("LEFT", 6, 0)
 			row.nameFS:SetPoint("RIGHT", row.diffFS, "LEFT", -8, 0)
+			if row.makeFS then row.makeFS:SetText("") end
 			row.nameFS:SetText(CSU:Color(UI.QUALITY_HEX[item.group] or CSU.COLORS.title, (item.collapsed and "[+]  " or "[-]  ") .. item.group) .. CSU:Color(CSU.COLORS.muted, "  (" .. item.count .. ")"))
 			row.diffFS:SetText("")
 			row.costFS:SetText("")
@@ -3034,7 +3063,7 @@ function UI:RenderRows()
 			row.icon:Show()
 			row.nameFS:ClearAllPoints()
 			row.nameFS:SetPoint("LEFT", 28, 0)
-			row.nameFS:SetPoint("RIGHT", row.diffFS, "LEFT", -8, 0)
+			row.nameFS:SetPoint("RIGHT", row.makeFS or row.diffFS, "LEFT", -6, 0)
 
 			local label, hex = CSU.Calc:GetDifficultyMeta(entry.difficulty)
 			row.diffFS:SetText(CSU:Color(hex, label))
@@ -3047,9 +3076,11 @@ function UI:RenderRows()
 				-- no TYPE column: the name shows the difficulty colour
 				title = CSU:Color(hex, entry.name) .. title:sub(#entry.name + 1)
 			end
-			-- how many you can make right now from your bags, like Blizzard's "[11]"
+			-- MAKE column: how many you can make right now from your bags
 			local cm = tonumber(entry.canMake) or 0
-			if cm > 0 then title = title .. CSU:Color(CSU.COLORS.good, " [" .. cm .. "]") end
+			if row.makeFS then
+				row.makeFS:SetText(cm > 0 and CSU:Color(CSU.COLORS.good, tostring(cm)) or CSU:Color(CSU.COLORS.muted, "-"))
+			end
 			row.nameFS:SetText(title)
 
 			local mode = CSU.Calc:GetMode()
@@ -3772,6 +3803,7 @@ function UI:Refresh()
 	local moneyMode = (mode == "earnback" or mode == "profit")
 	f.hdrRecipe:UpdateLabel()
 	f.hdrType:UpdateLabel()
+	if f.hdrMake then f.hdrMake:UpdateLabel() end
 	f.hdrCost:SetText((moneyMode and CSU.settings.subtractBags) and "TO BUY" or "CRAFT COST")
 	if not moneyMode then
 		f.hdrCol2:SetText("TO BUY")
@@ -3826,7 +3858,9 @@ function UI:Refresh()
 	if UI.sortCol then
 		local col, asc = UI.sortCol, (UI.sortDir == "asc")
 		local function val(e)
-			if col == "name" then
+			if col == "make" then
+				return tonumber(e.canMake) or 0
+			elseif col == "name" then
 				return (e.name or ""):lower()
 			elseif col == "type" then
 				local _, _, rank = CSU.Calc:GetDifficultyMeta(e.difficulty)
