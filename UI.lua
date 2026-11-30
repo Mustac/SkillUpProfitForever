@@ -1670,6 +1670,18 @@ function UI:CreateMainFrame()
 			UI:Refresh()
 		end
 	end)
+	buyNextBtn._onEnter = function(self)
+		local full = self._full and self._full:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+		if not full or full == "" then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(full, 1, 0.82, 0)
+		if tonumber(self.craftAllQty) then
+			GameTooltip:AddLine("Crafts this many from the mats in your bags.", 1, 1, 1, true)
+		elseif self.targetItemID then
+			GameTooltip:AddLine("Buys the next mat you're missing on the Auction House.", 1, 1, 1, true)
+		end
+		GameTooltip:Show()
+	end
 	card.buyNextBtn = buyNextBtn
 
 	local cardDiv = card:CreateTexture(nil, "ARTWORK")
@@ -2264,6 +2276,7 @@ function UI:ApplyLayout(bannerShown)
 	card.itemHoverBtn:SetPoint("RIGHT", card, "RIGHT", narrow and -8 or -254, 0)
 	card.craftBtn:ClearAllPoints()
 	card.craftBtn:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, narrow and -96 or -31)
+	card._narrow = narrow and true or false
 	local divY = narrow and -(NARROW_MATS_TOP - 4) or -66
 	card.div:ClearAllPoints()
 	card.div:SetPoint("TOPLEFT", card, "TOPLEFT", 8, divY)
@@ -3144,7 +3157,73 @@ function UI.BuildMatLines(entry, crafts)
 	return lines
 end
 
-function UI:RenderBuyCard(entry, isCheapest, prof)
+-- The Craft button and the button left of it share one row. When their text doesn't fit,
+-- they switch to short icon labels (hover shows the full text), so nothing overlaps.
+local function Ico(path) return "|T" .. path .. ":14:14:0:0:64:64:5:59:5:59|t" end
+local I_CRAFT, I_MAKE, I_ENCH = Ico("Interface\\Icons\\Trade_BlackSmithing"), Ico("Interface\\Icons\\INV_Misc_Gear_01"), Ico("Interface\\Icons\\Trade_Engraving")
+local I_COIN, I_SPY, I_BAG = Ico("Interface\\Icons\\INV_Misc_Coin_02"), Ico("Interface\\Icons\\INV_Misc_Spyglass_03"), Ico("Interface\\Icons\\INV_Misc_Bag_10")
+local I_READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
+local function ShortLabel(text)
+	local t = (text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	local n = t:match("^Craft all %((%d+)%)") if n then return I_CRAFT .. " " .. n end
+	n = t:match("^Craft x(%d+)") if n then return I_CRAFT .. " x" .. n end
+	if t:match("^Craft %(0%)") then return I_CRAFT .. " 0" end
+	n = t:match("^Make x(%d+)") if n then return I_MAKE .. " x" .. n end
+	n = t:match("^Enchant %((%d+)%)") if n then return I_ENCH .. " " .. n end
+	n = t:match("^Buy (%d+)x") if n then return I_COIN .. " " .. n end
+	if t:match("^Buy rest at a vendor") then return I_BAG end
+	if t == "All Mats Ready!" or t == "Nothing to Buy" then return I_READY end
+	if t:match("^Scanning") then return I_SPY .. " ..." end
+	if t:match("^Scan AH") then return I_SPY end
+	if t:match("^None listed") then return I_SPY .. " !" end
+	if t:match("^Buying") then return I_COIN .. " ..." end
+	if t:match("^Confirm") then return I_COIN .. " OK" end
+	if t:match("^Open AH") then return I_COIN .. " AH" end
+	return text
+end
+local function TextW(btn, t)
+	btn.label:SetText(t)
+	local w = tonumber(btn.label:GetStringWidth())
+	return w or (#(t or "") * 6)
+end
+local function FitCardButtons(card)
+	local cb, bn = card.craftBtn, card.buyNextBtn
+	if not (cb and bn and cb.label and bn.label) then return end
+	local cardW = tonumber(card:GetWidth()) or 600
+	local avail
+	if card._narrow then
+		local left = (card.tabBags and card.tabBags:IsShown()) and 170 or 10
+		avail = cardW - 8 - left
+	else
+		avail = 242
+	end
+	local cFull, bFull = cb.label:GetText() or "", bn.label:GetText() or ""
+	cb._full, bn._full = cFull, bFull
+	local cw = math.max(84, TextW(cb, cFull) + 20)
+	local bw = math.max(90, TextW(bn, bFull) + 20)
+	if cw + 6 + bw <= avail then
+		cb:SetWidth(cw)
+		bn:SetWidth(math.min(152, avail - cw - 6))
+		cb.label:SetText(cFull) bn.label:SetText(bFull)
+		return
+	end
+	-- the left button goes short first, then the Craft button
+	local bShort = ShortLabel(bFull)
+	bw = math.max(44, TextW(bn, bShort) + 18)
+	if cw + 6 + bw > avail then
+		local cShort = ShortLabel(cFull)
+		cw = math.max(44, TextW(cb, cShort) + 18)
+		cb.label:SetText(cShort)
+	else
+		cb.label:SetText(cFull)
+	end
+	cb:SetWidth(cw)
+	bn:SetWidth(math.max(44, math.min(152, avail - cw - 6)))
+	bn.label:SetText(bShort)
+end
+UI.FitCardButtons = FitCardButtons
+
+function UI:RenderBuyCardInner(entry, isCheapest, prof)
 	local card = self.frame.bestCard
 	local crafts = math.max(1, self.craftCount or 1)
 	card.countText:SetText("x" .. crafts)
@@ -3917,7 +3996,8 @@ function UI:Refresh()
 
 	local selected = FindSelectedEntry(list)
 	local isCheapest = (selected ~= nil and list[1] ~= nil and selected.recipeID == list[1].recipeID)
-	self:RenderBuyCard(selected, isCheapest, prof)
+	self:RenderBuyCardInner(selected, isCheapest, prof)
+	if self.frame and self.frame.bestCard then FitCardButtons(self.frame.bestCard) end
 
 	local availH = f.listContainer:GetHeight() or (VISIBLE_ROWS * ROW_HEIGHT)
 	local fitRows = math.max(1, math.min(VISIBLE_ROWS, math.floor(availH / ROW_HEIGHT)))
