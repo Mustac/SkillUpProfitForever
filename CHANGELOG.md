@@ -1,5 +1,11 @@
 # SkillUp & Profit Forever
 
+## 1.6.5
+
+- **Search box** in the recipe list header: matches part of a recipe name or of one of its mats. Esc or the x clears it.
+- **MAKE column** right next to the recipe name: how many you can craft right now from the mats in your bags (all modes). Click the heading to sort by it.
+- Recipe card: Craft / Craft all and the button beside it share the row without overlapping. When the text doesn't fit they switch to short icon labels (hammer, coin, tick, spyglass); hover shows the full text.
+
 ## 1.6.4
 
 - **Item colour filter**: purple / blue / green / white squares next to the Mode button show or hide recipes by the colour of the item they make (white also hides grey). Enchants always show.

@@ -8,6 +8,11 @@ CSU.Notify = N
 
 -- What changed, newest first. Short lines a player understands.
 N.CHANGES = {
+	["1.6.5"] = {
+		"Search box in the recipe list: type part of a recipe or mat name (Esc clears it).",
+		"MAKE column next to the recipe name: how many you can craft right now from your bags. Click the heading to sort by it.",
+		"The Craft buttons on the recipe card no longer overlap other buttons; when space is short they show a small icon instead of text (hover for the full text).",
+	},
 	["1.6.4"] = {
 		"Item colour filter: the purple, blue, green and white squares next to Mode show or hide recipes by the colour of the item they make (white also hides grey).",
 		"Best Profit is grouped by item colour: Epic, Rare, Uncommon, Common, most expensive first in each. The Group button switches to Type or Off.",
