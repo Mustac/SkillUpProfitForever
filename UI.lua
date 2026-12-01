@@ -1912,7 +1912,7 @@ function UI:CreateMainFrame()
 		return btn
 	end
 
-	f.hdrRecipe = MakeSortHeader("name", "RECIPE", "LEFT", 4, 215, "LEFT")
+	f.hdrRecipe = MakeSortHeader("name", "RECIPE", "LEFT", 4, 62, "LEFT")
 	f.hdrType   = MakeSortHeader("type", "TYPE", "RIGHT", -304, 56, "LEFT")
 	f.hdrCol3   = MakeSortHeader("col3", "MATS", "RIGHT", -4, 90, "RIGHT")
 	f.hdrCol2   = MakeSortHeader("col2", "TO BUY", "RIGHT", -100, 96, "RIGHT")
@@ -1921,6 +1921,53 @@ function UI:CreateMainFrame()
 	f.hdrMake   = MakeSortHeader("make", "MAKE", "RIGHT", -364, 40, "RIGHT")
 	f.hdrMake:ClearAllPoints()
 	f.hdrMake:SetPoint("RIGHT", f.hdrType, "LEFT", -8, 0)
+
+	-- Search box in the list header, between RECIPE and MAKE
+	local search = MakeFrame("EditBox", nil, tableHeader)
+	search:SetPoint("LEFT", f.hdrRecipe, "RIGHT", 4, 0)
+	search:SetPoint("RIGHT", f.hdrMake, "LEFT", -10, 0)
+	search:SetHeight(18)
+	search:SetBackdrop(FLAT_BACKDROP)
+	search:SetBackdropColor(unpack((GetTheme()).calcBg))
+	search:SetBackdropBorderColor(unpack(PAL.border))
+	search:SetFontObject(GameFontHighlightSmall)
+	search:SetAutoFocus(false)
+	search:SetTextInsets(20, 18, 0, 0)
+	local mag = search:CreateTexture(nil, "OVERLAY")
+	mag:SetSize(12, 12)
+	mag:SetPoint("LEFT", 5, 0)
+	mag:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+	mag:SetVertexColor(0.7, 0.75, 0.85)
+	local ph = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	ph:SetPoint("LEFT", 20, 0)
+	ph:SetText("Search recipes...")
+	local clear = CreateFrame("Button", nil, search)
+	clear:SetSize(14, 14)
+	clear:SetPoint("RIGHT", -3, 0)
+	clear.t = clear:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	clear.t:SetPoint("CENTER")
+	clear.t:SetText("x")
+	clear:SetScript("OnClick", function() search:SetText("") search:ClearFocus() end)
+	clear:Hide()
+	search:SetScript("OnTextChanged", function(self)
+		local t = self:GetText()
+		if type(t) ~= "string" then t = "" end
+		ph:SetShown(t == "")
+		clear:SetShown(t ~= "")
+		UI.searchText = t:lower()
+		UI.scrollOffset = 0
+		UI:Refresh()
+	end)
+	search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	search:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine("Search recipes", 1, 0.82, 0)
+		GameTooltip:AddLine("Type part of a recipe or mat name. Esc clears it.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	search:SetScript("OnLeave", GameTooltip_Hide)
+	f.listSearch = search
 
 	local divider = tableHeader:CreateTexture(nil, "ARTWORK")
 	divider:SetColorTexture(0.22, 0.245, 0.30, 0.85)
@@ -3964,6 +4011,21 @@ function UI:Refresh()
 			end
 			return (a.name or "") < (b.name or "")
 		end)
+	end
+	-- search box: recipe name or one of its mats
+	local q = UI.searchText
+	if q and q ~= "" then
+		local kept = {}
+		for _, e in ipairs(list) do
+			local hit = (e.name or ""):lower():find(q, 1, true)
+			if not hit then
+				for _, r in ipairs(e.reagents or {}) do
+					if (r.name or ""):lower():find(q, 1, true) then hit = true break end
+				end
+			end
+			if hit then table.insert(kept, e) end
+		end
+		list = kept
 	end
 	self.currentList = list
 	self.displayList = BuildDisplayList(list, mode)
