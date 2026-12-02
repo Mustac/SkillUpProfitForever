@@ -8,6 +8,10 @@ CSU.Notify = N
 
 -- What changed, newest first. Short lines a player understands.
 N.CHANGES = {
+	["1.6.6"] = {
+		"Shift-click a recipe (list, Simple view or the recipe card) to link the recipe in chat: it shows the mats it needs. Ctrl+Shift-click links the made item.",
+		"If the chat box isn't open, it opens with the link in it.",
+	},
 	["1.6.5"] = {
 		"Search box in the recipe list: type part of a recipe or mat name (Esc clears it).",
 		"MAKE column next to the recipe name: how many you can craft right now from your bags. Click the heading to sort by it.",

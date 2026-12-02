@@ -1,5 +1,10 @@
 # SkillUp & Profit Forever
 
+## 1.6.6
+
+- Shift-click a recipe in the list, the Simple view or the recipe card to put the **recipe link** in chat (it shows the mats it needs). Ctrl+Shift-click links the made item. Shift-click a mat links the mat.
+- If the chat box isn't open, it opens with the link in it.
+
 ## 1.6.5
 
 - **Search box** in the recipe list header: matches part of a recipe name or of one of its mats. Esc or the x clears it.
