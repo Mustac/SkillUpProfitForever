@@ -1,5 +1,9 @@
 # SkillUp & Profit Forever
 
+## 1.6.7
+
+- Cheapest and Level + Earn: a grey icon button after Red / Yellow / Green also shows recipes that no longer give a skill-up (hidden by default, always listed last).
+
 ## 1.6.6
 
 - Shift-click a recipe in the list, the Simple view or the recipe card to put the **recipe link** in chat (it shows the mats it needs). Ctrl+Shift-click links the made item. Shift-click a mat links the mat.
