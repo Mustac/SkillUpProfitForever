@@ -634,6 +634,7 @@ local function IsDifficultySelected(diffKey)
 	if diffKey == "optimal" then return s.showOptimal end
 	if diffKey == "medium" then return s.showMedium end
 	if diffKey == "easy" then return s.showEasy end
+	if diffKey == "trivial" then return s.showTrivial end
 	return false
 end
 
@@ -935,7 +936,11 @@ function Calc:GetRankedRecipes(profName, modeOverride)
 		if mode == "profit" or mode == "normal" then
 			include = true -- any colour, grey included
 		else
-			include = IsDifficultySelected(rec.difficulty) and not rec.noSkillUp
+			if rec.noSkillUp then
+				include = CSU.settings.showTrivial and true or false -- grey button: no skill-up
+			else
+				include = IsDifficultySelected(rec.difficulty)
+			end
 		end
 		if include and rec.outputItemID and not self:QualityShown(rec.outputItemID) then include = false end
 		-- Hide crafted gear below the chosen required level (items with no level are kept)
@@ -980,6 +985,11 @@ function Calc:GetRankedRecipes(profName, modeOverride)
 	end
 
 	table.sort(list, function(a, b)
+		-- grey (no skill-up) recipes always go last when shown in the levelling modes
+		if mode ~= "profit" then
+			local ga, gb = (a.difficulty == "trivial" or a.noSkillUp) and true or false, (b.difficulty == "trivial" or b.noSkillUp) and true or false
+			if ga ~= gb then return gb end
+		end
 		-- Complete pricing always ranks ahead of missing prices
 		if a.complete ~= b.complete then
 			return a.complete
