@@ -553,6 +553,46 @@ function UI.CheckCraft(recipeID, count)
 	return true
 end
 
+-- Chat links. A recipe link shows the mats it needs (better than the made item's link).
+local function RecipeLink(recipeID)
+	if not recipeID then return nil end
+	local link
+	if C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
+		local ok, l = pcall(C_TradeSkillUI.GetRecipeLink, recipeID)
+		if ok and type(l) == "string" and l ~= "" then link = l end
+	end
+	if not link and C_Spell and C_Spell.GetSpellLink then
+		local ok, l = pcall(C_Spell.GetSpellLink, recipeID)
+		if ok and type(l) == "string" and l ~= "" then link = l end
+	end
+	if not link and GetSpellLink then
+		local ok, l = pcall(GetSpellLink, recipeID)
+		if ok and type(l) == "string" and l ~= "" then link = l end
+	end
+	return link
+end
+-- into the open chat box, or open the chat box with it
+local function PutInChat(link)
+	if not link then return false end
+	local done = ChatEdit_InsertLink and ChatEdit_InsertLink(link)
+	if not done and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
+	return true
+end
+-- shift-click a recipe: its recipe link; ctrl+shift: the made item's link
+function UI.LinkRecipe(e)
+	if not e then return false end
+	if IsControlKeyDown and IsControlKeyDown() and e.outputItemID then
+		local _, ilink = CSU:GetItemInfoSafe(e.outputItemID)
+		if PutInChat(ilink) then return true end
+	end
+	if PutInChat(RecipeLink(e.recipeID)) then return true end
+	if e.outputItemID then
+		local _, ilink = CSU:GetItemInfoSafe(e.outputItemID)
+		return PutInChat(ilink)
+	end
+	return false
+end
+
 local function CraftRecipeFromWindow(recipeID, count)
 	-- crafting from the addon: open the profession out of sight (no Blizzard window popping up)
 	UI:BeginQuiet(5)
@@ -692,7 +732,7 @@ local function ShowRecipeTooltip(anchor, entry)
 	else
 		GameTooltip:AddLine(string.format("Missing prices for %d reagent(s). Run an AH scan.", entry.missingPrices), 1, 0.36, 0.29, true)
 	end
-	GameTooltip:AddLine("Click to select for buying. Shift-click to open in profession window.", 0.6, 0.6, 0.6, true)
+	GameTooltip:AddLine("Click to select it. Shift-click to link the recipe in chat (it shows the mats). Ctrl+Shift-click links the item.", 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
 
@@ -1594,9 +1634,8 @@ function UI:CreateMainFrame()
 	itemHoverBtn:SetScript("OnClick", function(self)
 		local e = self.entry
 		if not e then return end
-		if IsModifiedClick and IsModifiedClick("CHATLINK") and e.outputItemID then
-			local _, link = CSU:GetItemInfoSafe(e.outputItemID)
-			if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+		if IsShiftKeyDown and IsShiftKeyDown() then
+			UI.LinkRecipe(e)
 		else
 			OpenRecipeInProfessionFrame(e.recipeID)
 		end
@@ -1725,9 +1764,9 @@ function UI:CreateMainFrame()
 		end)
 		rItemHover:SetScript("OnLeave", GameTooltip_Hide)
 		rItemHover:SetScript("OnClick", function(self)
-			if self.itemID and IsModifiedClick and IsModifiedClick("CHATLINK") then
+			if self.itemID and IsShiftKeyDown and IsShiftKeyDown() then
 				local _, link = CSU:GetItemInfoSafe(self.itemID)
-				if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+				PutInChat(link)
 			end
 		end)
 		rRow.itemHover = rItemHover
@@ -2100,11 +2139,13 @@ function UI:CreateMainFrame()
 				return
 			end
 			if not self.entry then return end
+			if IsShiftKeyDown and IsShiftKeyDown() then
+				-- shift-click: put the recipe link in chat (shows the mats it needs)
+				UI.LinkRecipe(self.entry)
+				return
+			end
 			UI.selectedRecipeID = self.entry.recipeID
 			CSU.Buyer:ClearQuote()
-			if IsShiftKeyDown and IsShiftKeyDown() then
-				OpenRecipeInProfessionFrame(self.entry.recipeID)
-			end
 			UI:Refresh()
 		end)
 
@@ -5238,7 +5279,13 @@ local function CompactRow(c, i)
 	if r.name.SetWordWrap then r.name:SetWordWrap(false) end
 	-- click a recipe: show / hide its mats
 	r:SetScript("OnClick", function(self)
+		if self.kind == "mat" and self.itemID and IsShiftKeyDown and IsShiftKeyDown() then
+			local _, link = CSU:GetItemInfoSafe(self.itemID)
+			PutInChat(link)
+			return
+		end
 		if self.kind ~= "recipe" or not self.entry then return end
+		if IsShiftKeyDown and IsShiftKeyDown() then UI.LinkRecipe(self.entry) return end
 		c.expanded = (c.expanded ~= self.entry.recipeID) and self.entry.recipeID or nil
 		UI:RenderCompact()
 	end)
