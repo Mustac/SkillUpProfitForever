@@ -146,20 +146,25 @@ local function Show(title, sub, lines, onOK)
 	f:Raise()
 end
 
--- What's new: once per version
+-- What's new pops up on its own only for versions listed in ANNOUNCE (Marijan decides
+-- which), and only once per version: it counts as seen the moment it shows.
+-- Every other version: nothing on screen; /csu news still shows the list.
+N.ANNOUNCE = {}
+
 function N:ShowWhatsNew(force)
 	local s = CSU.settings
 	if not s then return end
-	local seen = s.seenVersion
-	if not force and seen == CSU.version then return end
 	local lines = self.CHANGES[CSU.version]
-	if not lines then
+	if not force then
+		if s.seenVersion == CSU.version then return end
 		s.seenVersion = CSU.version
+		if not (lines and self.ANNOUNCE[CSU.version]) then return end
+	end
+	if not lines then
+		CSU:Print("Version %s: no notes for this version.", CSU.version)
 		return
 	end
-	Show("SkillUp & Profit Forever " .. CSU.version, "What's new in this version", lines, function()
-		s.seenVersion = CSU.version
-	end)
+	Show("SkillUp & Profit Forever " .. CSU.version, "What's new in this version", lines)
 end
 
 ---------------------------------------------------------------------------
