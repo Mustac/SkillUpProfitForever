@@ -8,6 +8,9 @@ CSU.Notify = N
 
 -- What changed, newest first. Short lines a player understands.
 N.CHANGES = {
+	["1.6.8"] = {
+		"No more pop-up windows after updates or reloads. A newer version is mentioned in chat only. /csu news shows what's new any time.",
+	},
 	["1.6.7"] = {
 		"Cheapest and Level + Earn: a grey square after the Red / Yellow / Green buttons also shows recipes that give no skill-up. They're listed last.",
 	},
@@ -196,10 +199,7 @@ local function OnAddonMessage(_, prefix, msg, channel, sender)
 	if N.Newer(v, CSU.version) then
 		if not told then
 			told = true
-			Show("New version: " .. v, "You have " .. CSU.version, {
-				"A newer version of SkillUp & Profit Forever is out (" .. v .. ").",
-				"Update it in the CurseForge app, or download it from the CurseForge page.",
-			})
+			-- chat line only: nothing pops up on screen
 			CSU:Print("A newer version (%s) is out. Update it on CurseForge.", v)
 		end
 	elseif N.Newer(CSU.version, v) and sender and channel ~= "WHISPER" then

@@ -1,5 +1,9 @@
 # SkillUp & Profit Forever
 
+## 1.6.8
+
+- No more pop-up windows after updates or reloads: the What's new window only appears for updates that are announced, and only once. A newer version is mentioned in chat, without a pop-up. `/csu news` shows the notes any time.
+
 ## 1.6.7
 
 - Cheapest and Level + Earn: a grey icon button after Red / Yellow / Green also shows recipes that no longer give a skill-up (hidden by default, always listed last).
